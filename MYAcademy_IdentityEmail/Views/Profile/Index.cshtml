@@ -1,0 +1,532 @@
+﻿@using System.Globalization
+@model MYAcademy_IdentityEmail.Models.ProfileEditViewModel
+
+@{
+    ViewData["Title"] = "Profilim";
+    Layout = "~/Views/MessageLayout/Index.cshtml";
+
+    var fullName = $"{Model.Name} {Model.Surname}".Trim();
+    if (string.IsNullOrWhiteSpace(fullName)) fullName = PersonName(Model.Email);
+
+    int? inboxCount = ViewBag.InboxCount as int?;
+    int? sentCount = ViewBag.SentCount as int?;
+    int? starredCount = ViewBag.StarredCount as int?;
+    var success = TempData["Success"] as string;
+    var error = TempData["Error"] as string;
+}
+
+@functions {
+    private static readonly CultureInfo Tr = new CultureInfo("tr-TR");
+    private static readonly string[] AvatarClasses =
+        { "avatar-sage", "avatar-mist", "avatar-sand", "avatar-peach", "avatar-stone", "avatar-rose" };
+
+    // "ayse.demir@ornek.com" -> "Ayse Demir"
+    public string PersonName(string? email)
+    {
+        if (string.IsNullOrWhiteSpace(email)) return "Kullanıcı";
+        var local = email.Split('@')[0].Replace('.', ' ').Replace('_', ' ').Replace('-', ' ');
+        return Tr.TextInfo.ToTitleCase(local.ToLower(Tr));
+    }
+
+    // "Ayse Demir" -> "AD"
+    public string Initials(string name)
+    {
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0) return "?";
+        if (parts.Length == 1) return parts[0].Substring(0, Math.Min(2, parts[0].Length)).ToUpper(Tr);
+        return (parts[0][0].ToString() + parts[^1][0]).ToUpper(Tr);
+    }
+
+    // Aynı kişi her zaman aynı rengi alır
+    public string AvatarClass(string? email)
+    {
+        var sum = (email ?? "").Sum(c => (int)c);
+        return AvatarClasses[sum % AvatarClasses.Length];
+    }
+}
+
+<style>
+    .profile-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+        gap: 18px;
+        align-items: start;
+    }
+
+    .p-card {
+        background: #fff;
+        border: 1px solid #e5e9f0;
+        border-radius: 13px;
+        box-shadow: 0 5px 20px rgba(25, 40, 65, .05);
+        overflow: hidden;
+        margin-bottom: 18px;
+    }
+
+    .p-card-head {
+        padding: 16px 22px;
+        border-bottom: 1px solid #edf0f5;
+    }
+
+    .p-card-title {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 600;
+        color: #1e2d48;
+    }
+
+    .p-card-sub {
+        font-size: 12px;
+        color: #8992a3;
+        margin-top: 2px;
+    }
+
+    .p-card-body {
+        padding: 20px 22px;
+    }
+
+    /* Sol kart */
+    .p-cover {
+        height: 86px;
+        background: linear-gradient(120deg, #263653, #4a6191);
+    }
+
+    .p-identity {
+        text-align: center;
+        padding: 0 22px 20px;
+        margin-top: -46px;
+    }
+
+    .p-photo {
+        width: 92px;
+        height: 92px;
+        border-radius: 50%;
+        border: 4px solid #fff;
+        margin: 0 auto 10px;
+        overflow: hidden;
+        display: grid;
+        place-items: center;
+        font-size: 30px;
+        font-weight: 700;
+        box-shadow: 0 4px 14px rgba(25, 40, 65, .12);
+    }
+
+        .p-photo img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+    .p-name {
+        font-size: 18px;
+        font-weight: 700;
+        color: #1e2d48;
+        margin: 0;
+    }
+
+    .p-mail {
+        font-size: 13px;
+        color: #8992a3;
+        overflow-wrap: anywhere;
+    }
+
+    .p-user {
+        display: inline-block;
+        margin-top: 8px;
+        font-size: 12px;
+        color: #263653;
+        background: #e8ecf4;
+        border-radius: 99px;
+        padding: 3px 10px;
+    }
+
+    .p-stats {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        border-top: 1px solid #edf0f5;
+    }
+
+    .p-stat {
+        text-align: center;
+        padding: 14px 6px;
+        text-decoration: none;
+        color: inherit;
+    }
+
+        .p-stat + .p-stat {
+            border-left: 1px solid #edf0f5;
+        }
+
+        .p-stat:hover {
+            background: #f7f9fc;
+            color: inherit;
+        }
+
+        .p-stat strong {
+            display: block;
+            font-size: 18px;
+            color: #1e2d48;
+        }
+
+        .p-stat span {
+            font-size: 12px;
+            color: #8992a3;
+        }
+
+    .p-info-row {
+        display: flex;
+        gap: 10px;
+        font-size: 13px;
+        padding: 8px 0;
+    }
+
+        .p-info-row i {
+            color: #8992a3;
+            width: 18px;
+        }
+
+        .p-info-row span {
+            color: #34435d;
+            overflow-wrap: anywhere;
+        }
+
+    /* Form */
+    .p-form-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+    }
+
+    .p-field label {
+        display: block;
+        font-size: 13px;
+        color: #5b6579;
+        margin-bottom: 6px;
+        font-weight: 500;
+    }
+
+    .p-field .form-control {
+        border-radius: 8px;
+        border-color: #e1e5ee;
+        font-size: 14px;
+        padding: 9px 12px;
+    }
+
+        .p-field .form-control:focus {
+            border-color: #263653;
+            box-shadow: 0 0 0 3px rgba(38, 54, 83, .1);
+        }
+
+    .p-field .text-danger {
+        font-size: 12px;
+    }
+
+    .p-field.is-full {
+        grid-column: 1 / -1;
+    }
+
+    .p-upload {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+    }
+
+        .p-upload .p-photo {
+            width: 64px;
+            height: 64px;
+            margin: 0;
+            border-width: 0;
+            font-size: 22px;
+            box-shadow: none;
+        }
+
+    .p-upload-hint {
+        font-size: 12px;
+        color: #8992a3;
+        margin-top: 4px;
+    }
+
+    .p-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+        padding: 16px 22px;
+        border-top: 1px solid #edf0f5;
+        background: #fafbfd;
+    }
+
+    .btn-soft {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 9px 15px;
+        border: 1px solid #e1e5ee;
+        border-radius: 8px;
+        background: #fff;
+        color: #263653;
+        text-decoration: none;
+        font-size: 13px;
+        cursor: pointer;
+    }
+
+        .btn-soft:hover {
+            background: #eef1f7;
+            color: #182844;
+        }
+
+    .btn-primary-soft {
+        background: #263653;
+        border-color: #263653;
+        color: #fff;
+    }
+
+        .btn-primary-soft:hover {
+            background: #1b2941;
+            color: #fff;
+        }
+
+    .p-alert {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 16px;
+        border-radius: 10px;
+        font-size: 14px;
+        margin-bottom: 18px;
+        background: #e6f4ee;
+        color: #1f7a54;
+        border: 1px solid #c8e7d8;
+    }
+
+    .p-alert-error {
+        background: #fce8e8;
+        color: #a12626;
+        border-color: #f2caca;
+    }
+
+    @@media (max-width: 992px) {
+        .profile-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @@media (max-width: 576px) {
+        .p-form-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+
+<main class="inbox-container">
+
+    <div class="inbox-header">
+        <div>
+            <h1 class="inbox-title">Profilim</h1>
+            <p class="inbox-subtitle">Hesap bilgilerinizi görüntüleyin ve güncelleyin.</p>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(success))
+    {
+        <div class="p-alert"><i class="bi bi-check-circle"></i>@success</div>
+    }
+
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <div class="p-alert p-alert-error" role="alert"><i class="bi bi-exclamation-circle"></i>@error</div>
+    }
+
+    <div class="profile-grid">
+
+        <!-- Sol: profil kartı -->
+        <aside>
+            <div class="p-card">
+                <div class="p-cover"></div>
+                <div class="p-identity">
+                    <div class="p-photo @(string.IsNullOrEmpty(Model.ImageUrl) ? AvatarClass(Model.Email) : "")">
+                        @if (!string.IsNullOrEmpty(Model.ImageUrl))
+                        {
+                            <img src="@Model.ImageUrl" alt="@fullName" />
+                        }
+                        else
+                        {
+                            @Initials(fullName)
+                        }
+                    </div>
+                    <h2 class="p-name">@fullName</h2>
+                    <div class="p-mail">@Model.Email</div>
+                    @if (!string.IsNullOrWhiteSpace(Model.UserName))
+                    {
+                        <span class="p-user">@@@Model.UserName</span>
+                    }
+                </div>
+
+                @if (inboxCount.HasValue || sentCount.HasValue || starredCount.HasValue)
+                {
+                    <div class="p-stats">
+                        <a class="p-stat" asp-controller="Message" asp-action="Inbox">
+                            <strong>@(inboxCount?.ToString() ?? "–")</strong><span>Gelen</span>
+                        </a>
+                        <a class="p-stat" asp-controller="Message" asp-action="Sendbox">
+                            <strong>@(sentCount?.ToString() ?? "–")</strong><span>Giden</span>
+                        </a>
+                        <a class="p-stat" asp-controller="Message" asp-action="StarredMessages">
+                            <strong>@(starredCount?.ToString() ?? "–")</strong><span>Yıldızlı</span>
+                        </a>
+                    </div>
+                }
+            </div>
+
+            <div class="p-card">
+                <div class="p-card-head"><h3 class="p-card-title">Hesap bilgileri</h3></div>
+                <div class="p-card-body py-2">
+                    <div class="p-info-row"><i class="bi bi-envelope"></i><span>@Model.Email</span></div>
+                    <div class="p-info-row"><i class="bi bi-person"></i><span>@(string.IsNullOrWhiteSpace(Model.UserName) ? "-" : Model.UserName)</span></div>
+                    <div class="p-info-row"><i class="bi bi-telephone"></i><span>@(string.IsNullOrWhiteSpace(Model.PhoneNumber) ? "Telefon eklenmemiş" : Model.PhoneNumber)</span></div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Sağ: düzenleme formu -->
+        <section>
+            @* method="post" olan form tag helper'ı anti-forgery token'ı kendisi ekler *@
+            <form asp-controller="Profile" asp-action="UpdateProfile" method="post" enctype="multipart/form-data">
+                <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+
+                <div class="p-card">
+                    <div class="p-card-head">
+                        <h3 class="p-card-title">Kişisel bilgiler</h3>
+                        <div class="p-card-sub">Adınızı, soyadınızı ve profil fotoğrafınızı güncelleyin.</div>
+                    </div>
+                    <div class="p-card-body">
+
+                        <div class="p-upload mb-4">
+                            <div class="p-photo @(string.IsNullOrEmpty(Model.ImageUrl) ? AvatarClass(Model.Email) : "")" id="photoPreview">
+                                @if (!string.IsNullOrEmpty(Model.ImageUrl))
+                                {
+                                    <img src="@Model.ImageUrl" alt="Profil fotoğrafı" />
+                                }
+                                else
+                                {
+                                    @Initials(fullName)
+                                }
+                            </div>
+                            <div>
+                                <label class="btn-soft mb-0" for="ProfileImage"><i class="bi bi-camera"></i> Fotoğraf seç</label>
+                                <input asp-for="ProfileImage" type="file" accept=".jpg,.jpeg,.png" class="d-none" />
+                                <div class="p-upload-hint">JPG, JPEG veya PNG · en fazla 2 MB</div>
+                                <span id="photoError" class="text-danger small" role="alert"></span>
+                            </div>
+                        </div>
+
+                        <div class="p-form-grid">
+                            <div class="p-field">
+                                <label asp-for="Name">Ad</label>
+                                <input asp-for="Name" required maxlength="50" class="form-control" placeholder="Adınız" />
+                                <span asp-validation-for="Name" class="text-danger"></span>
+                            </div>
+                            <div class="p-field">
+                                <label asp-for="Surname">Soyad</label>
+                                <input asp-for="Surname" required maxlength="50" class="form-control" placeholder="Soyadınız" />
+                                <span asp-validation-for="Surname" class="text-danger"></span>
+                            </div>
+                            <div class="p-field">
+                                <label asp-for="UserName">Kullanıcı adı</label>
+                                <input asp-for="UserName" required class="form-control" />
+                                <span asp-validation-for="UserName" class="text-danger"></span>
+                            </div>
+                            <div class="p-field">
+                                <label asp-for="PhoneNumber">Telefon</label>
+                                <input asp-for="PhoneNumber" class="form-control" placeholder="05xx xxx xx xx" />
+                                <span asp-validation-for="PhoneNumber" class="text-danger"></span>
+                            </div>
+                            <div class="p-field is-full">
+                                <label asp-for="Email">E-posta</label>
+                                <input asp-for="Email" class="form-control" readonly />
+                                <span class="p-upload-hint d-block">E-posta adresi mesajlaşma için kullanıldığından değiştirilemez.</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="p-actions">
+                        <a class="btn-soft" asp-controller="Profile" asp-action="Index">Vazgeç</a>
+                        <button type="submit" class="btn-soft btn-primary-soft"><i class="bi bi-check2"></i> Değişiklikleri kaydet</button>
+                    </div>
+                </div>
+            </form>
+
+            <form asp-controller="Profile" asp-action="ChangePassword" method="post">
+                <div class="p-card">
+                    <div class="p-card-head">
+                        <h3 class="p-card-title">Şifre değiştir</h3>
+                        <div class="p-card-sub">Şifrenizi değiştirmek için üç alanı da doldurun.</div>
+                    </div>
+                    <div class="p-card-body">
+                        <div class="p-form-grid">
+                            <div class="p-field is-full">
+                                <label asp-for="CurrentPassword">Mevcut şifre</label>
+                                <input asp-for="CurrentPassword" type="password" required class="form-control" autocomplete="current-password" />
+                                <span asp-validation-for="CurrentPassword" class="text-danger"></span>
+                            </div>
+                            <div class="p-field">
+                                <label asp-for="NewPassword">Yeni şifre</label>
+                                <input asp-for="NewPassword" type="password" required minlength="6" class="form-control" autocomplete="new-password" />
+                                <span asp-validation-for="NewPassword" class="text-danger"></span>
+                            </div>
+                            <div class="p-field">
+                                <label asp-for="ConfirmPassword">Yeni şifre (tekrar)</label>
+                                <input asp-for="ConfirmPassword" type="password" required class="form-control" autocomplete="new-password" />
+                                <span asp-validation-for="ConfirmPassword" class="text-danger"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="p-actions">
+                        <a class="btn-soft" asp-controller="Profile" asp-action="Index">Vazgeç</a>
+                        <button type="submit" class="btn-soft btn-primary-soft"><i class="bi bi-check2"></i> Şifreyi değiştir</button>
+                    </div>
+                </div>
+            </form>
+        </section>
+    </div>
+</main>
+
+<script>
+    const photoInput = document.getElementById('ProfileImage');
+    const preview = document.getElementById('photoPreview');
+    const photoError = document.getElementById('photoError');
+    const originalPreview = preview?.innerHTML ?? '';
+    const originalClass = preview?.className ?? 'p-photo';
+    let previewUrl = null;
+
+    photoInput?.addEventListener('change', function () {
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = null;
+        preview.innerHTML = originalPreview;
+        preview.className = originalClass;
+        photoError.textContent = '';
+        const file = this.files && this.files[0];
+        if (!file) return;
+
+        if (!/\.(jpg|jpeg|png)$/i.test(file.name) ||
+            file.size === 0 || file.size > 2 * 1024 * 1024) {
+            photoError.textContent = 'JPG, JPEG veya PNG seçin (en fazla 2 MB).';
+            this.value = '';
+            return;
+        }
+
+        previewUrl = URL.createObjectURL(file);
+        const img = document.createElement('img');
+        img.alt = 'Profil fotoğrafı önizleme';
+        img.src = previewUrl;
+        img.onerror = () => {
+            if (img.src !== previewUrl) return;
+            URL.revokeObjectURL(previewUrl);
+            previewUrl = null;
+            preview.innerHTML = originalPreview;
+            preview.className = originalClass;
+            photoError.textContent = 'Fotoğraf görüntülenemedi.';
+            photoInput.value = '';
+        };
+        preview.className = 'p-photo';
+        preview.replaceChildren(img);
+    });
+</script>

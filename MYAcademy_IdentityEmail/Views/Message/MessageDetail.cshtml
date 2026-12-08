@@ -1,0 +1,267 @@
+﻿@using System.Globalization
+@using MYAcademy_IdentityEmail.Entities
+@model Message
+
+@{
+    ViewData["Title"] = Model?.Subject ?? "Mesaj Detayı";
+    Layout = "~/Views/MessageLayout/Index.cshtml";
+
+    var tr = new CultureInfo("tr-TR");
+    var senderName = PersonName(Model?.SenderEmail);
+    var receiverName = PersonName(Model?.ReceiverEmail);
+    var categoryName = Model?.Category?.CategoryName;
+}
+
+@functions {
+    private static readonly CultureInfo Tr = new CultureInfo("tr-TR");
+    private static readonly string[] AvatarClasses =
+        { "avatar-sage", "avatar-mist", "avatar-sand", "avatar-peach", "avatar-stone", "avatar-rose" };
+
+    // "ayse.demir@ornek.com" -> "Ayse Demir"
+    public string PersonName(string? email)
+    {
+        if (string.IsNullOrWhiteSpace(email)) return "Bilinmeyen";
+        var local = email.Split('@')[0].Replace('.', ' ').Replace('_', ' ').Replace('-', ' ');
+        return Tr.TextInfo.ToTitleCase(local.ToLower(Tr));
+    }
+
+    // "Ayse Demir" -> "AD"
+    public string Initials(string name)
+    {
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0) return "?";
+        if (parts.Length == 1) return parts[0].Substring(0, Math.Min(2, parts[0].Length)).ToUpper(Tr);
+        return (parts[0][0].ToString() + parts[^1][0]).ToUpper(Tr);
+    }
+
+    // Aynı kişi her zaman aynı rengi alır
+    public string AvatarClass(string? email)
+    {
+        var sum = (email ?? "").Sum(c => (int)c);
+        return AvatarClasses[sum % AvatarClasses.Length];
+    }
+
+    // Bugün 09:42 / Dün 09:42 / 9 Kas 09:42 / 9 Kas 2025 09:42
+    public string FormatDate(DateTime? date)
+    {
+        if (!date.HasValue)
+            return "-";
+
+        var value = date.Value;
+        var today = DateTime.Today;
+
+        if (value.Date == today)
+            return value.ToString("HH:mm", Tr);
+
+        if (value.Date == today.AddDays(-1))
+            return "Dün";
+
+        if (value.Year == today.Year)
+            return value.ToString("d MMM", Tr);
+
+        return value.ToString("d MMM yyyy", Tr);
+    }
+
+    // Kategori adına göre etiket rengi
+    public string LabelClass(string? categoryName) => categoryName?.Trim().ToLower(Tr) switch
+    {
+        "iş" => "label-work",
+        "önemli" => "label-important",
+        "fatura" => "label-invoice",
+        "kişisel" => "label-personal",
+        "destek" => "label-support",
+        _ => "label-work"
+    };
+}
+
+<style>
+    .detail-panel {
+        padding: 0;
+    }
+
+    .detail-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1.5rem 1.5rem 1rem;
+        border-bottom: 1px solid rgba(0,0,0,.06);
+    }
+
+    .detail-subject {
+        font-size: 1.35rem;
+        font-weight: 600;
+        margin: 0 0 .5rem;
+        line-height: 1.35;
+        word-break: break-word;
+    }
+
+    .detail-labels {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .4rem;
+        align-items: center;
+    }
+
+    .detail-people {
+        display: flex;
+        align-items: center;
+        gap: .85rem;
+        padding: 1rem 1.5rem;
+    }
+
+        .detail-people .mail-avatar {
+            width: 44px;
+            height: 44px;
+            font-size: .95rem;
+            flex-shrink: 0;
+        }
+
+    .detail-people-info {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .detail-sender {
+        font-weight: 600;
+    }
+
+    .detail-email {
+        color: var(--bs-secondary-color, #6c757d);
+        font-size: .875rem;
+    }
+
+    .detail-to {
+        color: var(--bs-secondary-color, #6c757d);
+        font-size: .875rem;
+        margin-top: .15rem;
+    }
+
+    .detail-date {
+        color: var(--bs-secondary-color, #6c757d);
+        font-size: .875rem;
+        white-space: nowrap;
+    }
+
+    .detail-body {
+        padding: .5rem 1.5rem 2rem 5.25rem;
+        line-height: 1.7;
+        white-space: pre-line;
+        word-break: break-word;
+    }
+
+    .detail-actions {
+        display: flex;
+        gap: .5rem;
+        padding: 1rem 1.5rem;
+        border-top: 1px solid rgba(0,0,0,.06);
+    }
+
+        .detail-actions .btn {
+            border-radius: 999px;
+            padding: .4rem 1.1rem;
+        }
+
+    @@media (max-width: 576px) {
+        .detail-head, .detail-people, .detail-actions {
+            padding-left: 1rem;
+            padding-right: 1rem;
+        }
+
+        .detail-body {
+            padding: .5rem 1rem 1.5rem;
+        }
+    }
+</style>
+
+<main class="inbox-container">
+
+    @if (Model == null)
+    {
+        <section class="inbox-panel">
+            <div class="mail-empty">
+                <i class="bi bi-envelope-x"></i>
+                <strong>Mesaj bulunamadı</strong>
+                Aradığınız mesaj silinmiş veya taşınmış olabilir.
+                <a asp-action="Inbox" class="btn btn-sm btn-outline-secondary mt-3">Gelen kutusuna dön</a>
+            </div>
+        </section>
+    }
+    else
+    {
+        <!-- Araç çubuğu -->
+        <section class="inbox-panel detail-panel">
+
+            <div class="inbox-toolbar">
+                <a href="javascript:history.back()" class="icon-btn" data-bs-toggle="tooltip" data-bs-title="Geri" aria-label="Geri">
+                    <i class="bi bi-arrow-left"></i>
+                </a>
+
+                <span class="toolbar-divider"></span>
+
+                <form asp-controller="Message" asp-action="DeleteMessage" asp-route-id="@Model.MessageId" method="post" class="d-inline"
+                      onsubmit="return confirm('Bu mesajı silmek istediğinize emin misiniz?');">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="icon-btn" data-bs-toggle="tooltip" data-bs-title="Sil" aria-label="Sil">
+                        <i class="bi bi-trash3"></i>
+                    </button>
+                </form>
+
+                <button type="button" class="icon-btn" onclick="window.print()" data-bs-toggle="tooltip" data-bs-title="Yazdır" aria-label="Yazdır">
+                    <i class="bi bi-printer"></i>
+                </button>
+            </div>
+
+            <!-- Konu ve etiketler -->
+            <div class="detail-head">
+                <div>
+                    <h1 class="detail-subject">@Model.Subject</h1>
+                    <div class="detail-labels">
+                        @if (!string.IsNullOrEmpty(categoryName))
+                        {
+                            <span class="mail-label @LabelClass(categoryName)">@categoryName</span>
+                        }
+                        @if (Model.IsRead)
+                        {
+                            <span class="text-primary small"><i class="bi bi-check2-all me-1"></i>Okundu</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted small"><i class="bi bi-check2 me-1"></i>Henüz okunmadı</span>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <!-- Gönderen / alıcı -->
+            <div class="detail-people">
+                <span class="mail-avatar @AvatarClass(Model.SenderEmail)">@Initials(senderName)</span>
+                <div class="detail-people-info">
+                    <div>
+                        <span class="detail-sender">@senderName</span>
+                        <span class="detail-email">&lt;@Model.SenderEmail&gt;</span>
+                    </div>
+                    <div class="detail-to">
+                        Kime: <span title="@Model.ReceiverEmail">@receiverName</span>
+                    </div>
+                </div>
+                <time class="detail-date" datetime="@Model.SendDate?.ToString("s")" title="@Model.SendDate?.ToString("dd MMMM yyyy dddd HH:mm", tr)">
+                    @FormatDate(Model.SendDate)
+                </time>
+            </div>
+
+            <!-- İçerik -->
+            <article class="detail-body">@Model.MessageDetail</article>
+
+            <!-- Yanıtla / ilet -->
+            <div class="detail-actions">
+                <a asp-controller="Message" asp-action="CreateMessage" asp-route-to="@Model.SenderEmail" asp-route-subject="@("Ynt: " + Model.Subject)" class="btn btn-outline-secondary">
+                    <i class="bi bi-reply me-1"></i>Yanıtla
+                </a>
+                <a asp-controller="Message" asp-action="CreateMessage" asp-route-subject="@("İlt: " + Model.Subject)" class="btn btn-outline-secondary">
+                    <i class="bi bi-forward me-1"></i>İlet
+                </a>
+            </div>
+        </section>
+    }
+</main>

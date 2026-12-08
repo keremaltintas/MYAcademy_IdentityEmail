@@ -1,0 +1,675 @@
+﻿@using System.Globalization
+@using System.Security.Claims
+@using MYAcademy_IdentityEmail.Entities
+@model List<Message>
+
+@{
+    ViewData["Title"] = "Genel Bakış";
+    Layout = "~/Views/MessageLayout/Index.cshtml";
+
+    var tr = new CultureInfo("tr-TR");
+    var currentEmail = User.FindFirstValue(ClaimTypes.Email);
+    var messages = Model ?? new List<Message>();
+
+    // Gelen / giden ayrımı
+    var inbox = messages.Where(x => x.ReceiverEmail == currentEmail).ToList();
+    var sent = messages.Where(x => x.SenderEmail == currentEmail).ToList();
+    var unread = inbox.Where(x => !x.IsRead).ToList();
+
+    var readRate = sent.Count == 0 ? 0 : (int)Math.Round(sent.Count(x => x.IsRead) * 100.0 / sent.Count);
+
+    // Controller'dan opsiyonel olarak gelen sayılar
+    int? starredCount = ViewBag.StarredCount as int?;
+    int? trashCount = ViewBag.TrashCount as int?;
+
+    // Son 7 günün etkinliği
+    var today = DateTime.Today;
+    var days = Enumerable.Range(0, 7).Select(i => today.AddDays(i - 6)).ToList();
+    var activity = days.Select(d => new
+    {
+        Day = d,
+        In = inbox.Count(x => x.SendDate?.Date == d),
+        Out = sent.Count(x => x.SendDate?.Date == d)
+    }).ToList();
+    var maxDaily = Math.Max(1, activity.Max(a => Math.Max(a.In, a.Out)));
+    var weekIn = activity.Sum(a => a.In);
+    var weekOut = activity.Sum(a => a.Out);
+
+    // Kategori dağılımı
+    var categories = messages
+        .Where(x => !string.IsNullOrWhiteSpace(x.Category?.CategoryName))
+        .GroupBy(x => x.Category!.CategoryName!.Trim())
+        .Select(g => new { Name = g.Key, Count = g.Count() })
+        .OrderByDescending(x => x.Count)
+        .Take(6)
+        .ToList();
+    var maxCategory = Math.Max(1, categories.Select(c => c.Count).DefaultIfEmpty(0).Max());
+
+    // En çok yazışılan kişiler
+    var contacts = messages
+        .Select(x => x.SenderEmail == currentEmail ? x.ReceiverEmail : x.SenderEmail)
+        .Where(e => !string.IsNullOrWhiteSpace(e) && e != currentEmail)
+        .GroupBy(e => e!.ToLower())
+        .Select(g => new { Email = g.Key, Count = g.Count() })
+        .OrderByDescending(x => x.Count)
+        .Take(5)
+        .ToList();
+
+    // Son okunmamış mesajlar
+    var latestUnread = unread.OrderByDescending(x => x.SendDate).Take(5).ToList();
+
+    var hour = DateTime.Now.Hour;
+    var greeting = hour < 12 ? "Günaydın" : hour < 18 ? "İyi günler" : "İyi akşamlar";
+}
+
+@functions {
+    private static readonly CultureInfo Tr = new CultureInfo("tr-TR");
+    private static readonly string[] AvatarClasses =
+        { "avatar-sage", "avatar-mist", "avatar-sand", "avatar-peach", "avatar-stone", "avatar-rose" };
+
+    // "ayse.demir@ornek.com" -> "Ayse Demir"
+    public string PersonName(string? email)
+    {
+        if (string.IsNullOrWhiteSpace(email)) return "Bilinmeyen";
+        var local = email.Split('@')[0].Replace('.', ' ').Replace('_', ' ').Replace('-', ' ');
+        return Tr.TextInfo.ToTitleCase(local.ToLower(Tr));
+    }
+
+    // "Ayse Demir" -> "AD"
+    public string Initials(string name)
+    {
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0) return "?";
+        if (parts.Length == 1) return parts[0].Substring(0, Math.Min(2, parts[0].Length)).ToUpper(Tr);
+        return (parts[0][0].ToString() + parts[^1][0]).ToUpper(Tr);
+    }
+
+    // Aynı kişi her zaman aynı rengi alır
+    public string AvatarClass(string? email)
+    {
+        var sum = (email ?? "").Sum(c => (int)c);
+        return AvatarClasses[sum % AvatarClasses.Length];
+    }
+
+    // Bugün -> 09:42, dün -> Dün, aynı yıl -> 9 Kas, eski -> 9 Kas 2025
+    public string FormatDate(DateTime? date)
+    {
+        if (!date.HasValue) return "-";
+        var value = date.Value;
+        var today = DateTime.Today;
+        if (value.Date == today) return value.ToString("HH:mm", Tr);
+        if (value.Date == today.AddDays(-1)) return "Dün";
+        if (value.Year == today.Year) return value.ToString("d MMM", Tr);
+        return value.ToString("d MMM yyyy", Tr);
+    }
+
+    public string Preview(string? text, int max = 90)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return "";
+        var clean = System.Text.RegularExpressions.Regex.Replace(text, "<.*?>", " ").Trim();
+        return clean.Length <= max ? clean : clean.Substring(0, max).TrimEnd() + "…";
+    }
+
+    // Kategori adına göre etiket rengi
+    public string LabelClass(string? categoryName) => categoryName?.Trim().ToLower(Tr) switch
+    {
+        "iş" => "label-work",
+        "önemli" => "label-important",
+        "fatura" => "label-invoice",
+        "kişisel" => "label-personal",
+        "destek" => "label-support",
+        _ => "label-work"
+    };
+}
+
+<style>
+    .dash-grid {
+        display: grid;
+        gap: 18px;
+    }
+
+    .dash-stats {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        margin-bottom: 18px;
+    }
+
+    .dash-main {
+        grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+        margin-bottom: 18px;
+    }
+
+    .dash-card {
+        background: #fff;
+        border: 1px solid #e5e9f0;
+        border-radius: 13px;
+        box-shadow: 0 5px 20px rgba(25, 40, 65, .05);
+        overflow: hidden;
+    }
+
+    .dash-card-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 16px 20px;
+        border-bottom: 1px solid #edf0f5;
+    }
+
+    .dash-card-title {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 600;
+        color: #1e2d48;
+    }
+
+    .dash-card-sub {
+        font-size: 12px;
+        color: #8992a3;
+    }
+
+    .dash-card-body {
+        padding: 18px 20px;
+    }
+
+    .dash-link {
+        font-size: 13px;
+        color: #263653;
+        text-decoration: none;
+        white-space: nowrap;
+    }
+
+        .dash-link:hover {
+            text-decoration: underline;
+        }
+
+    /* İstatistik kartları */
+    .stat-card {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 18px 20px;
+        text-decoration: none;
+        color: inherit;
+        transition: transform .15s, box-shadow .15s;
+    }
+
+        .stat-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 26px rgba(25, 40, 65, .09);
+            color: inherit;
+        }
+
+    .stat-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 11px;
+        display: grid;
+        place-items: center;
+        font-size: 19px;
+        flex-shrink: 0;
+    }
+
+        .stat-icon.is-navy {
+            background: #e8ecf4;
+            color: #263653;
+        }
+
+        .stat-icon.is-red {
+            background: #fdeceb;
+            color: #c0392b;
+        }
+
+        .stat-icon.is-green {
+            background: #e6f4ee;
+            color: #1f7a54;
+        }
+
+        .stat-icon.is-amber {
+            background: #fdf4dc;
+            color: #b98700;
+        }
+
+    .stat-value {
+        font-size: 24px;
+        font-weight: 700;
+        color: #1e2d48;
+        line-height: 1.1;
+    }
+
+    .stat-label {
+        font-size: 13px;
+        color: #8992a3;
+    }
+
+    /* 7 günlük grafik */
+    .chart {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 10px;
+        align-items: end;
+        height: 190px;
+        padding-top: 10px;
+    }
+
+    .chart-col {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        height: 100%;
+    }
+
+    .chart-bars {
+        flex: 1;
+        width: 100%;
+        display: flex;
+        justify-content: center;
+        align-items: flex-end;
+        gap: 4px;
+    }
+
+    .chart-bar {
+        width: 14px;
+        min-height: 3px;
+        border-radius: 4px 4px 0 0;
+        position: relative;
+    }
+
+        .chart-bar.is-in {
+            background: #263653;
+        }
+
+        .chart-bar.is-out {
+            background: #a9b8d4;
+        }
+
+    .chart-day {
+        margin-top: 8px;
+        font-size: 12px;
+        color: #8992a3;
+    }
+
+        .chart-day.is-today {
+            color: #1e2d48;
+            font-weight: 600;
+        }
+
+    .chart-legend {
+        display: flex;
+        gap: 16px;
+        font-size: 12px;
+        color: #5b6579;
+    }
+
+        .chart-legend i {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 3px;
+            margin-right: 6px;
+            vertical-align: -1px;
+        }
+
+    /* Okunma oranı ve kategori çubukları */
+    .rate-ring {
+        --p: 0;
+        width: 120px;
+        height: 120px;
+        border-radius: 50%;
+        margin: 4px auto 14px;
+        background: conic-gradient(#263653 calc(var(--p) * 1%), #edf0f5 0);
+        display: grid;
+        place-items: center;
+    }
+
+        .rate-ring span {
+            width: 92px;
+            height: 92px;
+            border-radius: 50%;
+            background: #fff;
+            display: grid;
+            place-items: center;
+            font-size: 22px;
+            font-weight: 700;
+            color: #1e2d48;
+        }
+
+    .rate-caption {
+        text-align: center;
+        font-size: 13px;
+        color: #8992a3;
+        margin-bottom: 18px;
+    }
+
+    .hbar-row {
+        margin-bottom: 12px;
+    }
+
+        .hbar-row:last-child {
+            margin-bottom: 0;
+        }
+
+    .hbar-meta {
+        display: flex;
+        justify-content: space-between;
+        font-size: 13px;
+        margin-bottom: 5px;
+        color: #34435d;
+    }
+
+    .hbar-track {
+        height: 7px;
+        border-radius: 99px;
+        background: #edf0f5;
+        overflow: hidden;
+    }
+
+    .hbar-fill {
+        height: 100%;
+        border-radius: 99px;
+        background: #263653;
+    }
+
+    /* Listeler */
+    .dash-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    .dash-list-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 20px;
+        border-bottom: 1px solid #f1f3f7;
+        text-decoration: none;
+        color: inherit;
+    }
+
+        .dash-list-item:last-child {
+            border-bottom: 0;
+        }
+
+    a.dash-list-item:hover {
+        background: #f7f9fc;
+        color: inherit;
+    }
+
+    .dash-list-item .mail-avatar {
+        width: 36px;
+        height: 36px;
+        font-size: 13px;
+        flex-shrink: 0;
+    }
+
+    .dash-list-main {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .dash-list-title {
+        font-size: 14px;
+        font-weight: 600;
+        color: #1e2d48;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .dash-list-text {
+        font-size: 13px;
+        color: #8992a3;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .dash-list-side {
+        font-size: 12px;
+        color: #929bad;
+        white-space: nowrap;
+        text-align: right;
+    }
+
+    .dash-empty {
+        padding: 30px 20px;
+        text-align: center;
+        color: #8992a3;
+        font-size: 13px;
+    }
+
+        .dash-empty i {
+            display: block;
+            font-size: 26px;
+            margin-bottom: 6px;
+            color: #c3cad6;
+        }
+
+    .btn-soft {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 9px 15px;
+        border: 1px solid #263653;
+        border-radius: 8px;
+        background: #263653;
+        color: #fff;
+        text-decoration: none;
+        font-size: 13px;
+    }
+
+        .btn-soft:hover {
+            background: #1b2941;
+            color: #fff;
+        }
+
+    @@media (max-width: 992px) {
+        .dash-stats {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .dash-main {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @@media (max-width: 576px) {
+        .dash-stats {
+            grid-template-columns: 1fr;
+        }
+
+        .chart-bar {
+            width: 9px;
+        }
+    }
+</style>
+
+<main class="inbox-container">
+
+    <div class="inbox-header">
+        <div>
+            <h1 class="inbox-title">@greeting, @PersonName(currentEmail)</h1>
+            <p class="inbox-subtitle">
+                @(unread.Count > 0
+                                ? $"Okunmayı bekleyen {unread.Count} mesajınız var."
+                                : "Okunmamış mesajınız yok, her şey yolunda.")
+            </p>
+        </div>
+        <a class="btn-soft" asp-controller="Message" asp-action="CreateMessage">
+            <i class="bi bi-pencil"></i> Yeni Mesaj
+        </a>
+    </div>
+
+    <!-- İstatistik kartları -->
+    <div class="dash-grid dash-stats">
+        <a class="dash-card stat-card" asp-controller="Message" asp-action="Inbox">
+            <span class="stat-icon is-navy"><i class="bi bi-inbox"></i></span>
+            <span>
+                <span class="stat-value d-block">@inbox.Count</span>
+                <span class="stat-label">Gelen mesaj</span>
+            </span>
+        </a>
+        <a class="dash-card stat-card" asp-controller="Message" asp-action="Inbox">
+            <span class="stat-icon is-red"><i class="bi bi-envelope"></i></span>
+            <span>
+                <span class="stat-value d-block">@unread.Count</span>
+                <span class="stat-label">Okunmamış</span>
+            </span>
+        </a>
+        <a class="dash-card stat-card" asp-controller="Message" asp-action="Sendbox">
+            <span class="stat-icon is-green"><i class="bi bi-send"></i></span>
+            <span>
+                <span class="stat-value d-block">@sent.Count</span>
+                <span class="stat-label">Gönderilen</span>
+            </span>
+        </a>
+        @if (starredCount.HasValue)
+        {
+            <a class="dash-card stat-card" asp-controller="Message" asp-action="StarBox">
+                <span class="stat-icon is-amber"><i class="bi bi-star"></i></span>
+                <span>
+                    <span class="stat-value d-block">@starredCount</span>
+                    <span class="stat-label">Yıldızlı</span>
+                </span>
+            </a>
+        }
+        else
+        {
+            <a class="dash-card stat-card" asp-controller="Message" asp-action="Trush">
+                <span class="stat-icon is-amber"><i class="bi bi-trash"></i></span>
+                <span>
+                    <span class="stat-value d-block">@(trashCount?.ToString() ?? "–")</span>
+                    <span class="stat-label">Çöp kutusu</span>
+                </span>
+            </a>
+        }
+    </div>
+
+    <div class="dash-grid dash-main">
+
+        <!-- Son 7 gün -->
+        <section class="dash-card">
+            <div class="dash-card-head">
+                <div>
+                    <h2 class="dash-card-title">Son 7 gün</h2>
+                    <span class="dash-card-sub">@weekIn gelen · @weekOut giden</span>
+                </div>
+                <div class="chart-legend">
+                    <span><i style="background:#263653"></i>Gelen</span>
+                    <span><i style="background:#a9b8d4"></i>Giden</span>
+                </div>
+            </div>
+            <div class="dash-card-body">
+                <div class="chart">
+                    @foreach (var a in activity)
+                    {
+                        var inH = a.In * 100 / maxDaily;
+                        var outH = a.Out * 100 / maxDaily;
+                        <div class="chart-col">
+                            <div class="chart-bars">
+                                <span class="chart-bar is-in" style="height:@(inH)%" data-bs-toggle="tooltip" data-bs-title="@a.In gelen"></span>
+                                <span class="chart-bar is-out" style="height:@(outH)%" data-bs-toggle="tooltip" data-bs-title="@a.Out giden"></span>
+                            </div>
+                            <span class="chart-day @(a.Day == today ? "is-today" : "")">
+                                @(a.Day == today ? "Bugün" : a.Day.ToString("ddd", tr))
+                            </span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </section>
+
+        <!-- Okunma oranı + kategoriler -->
+        <section class="dash-card">
+            <div class="dash-card-head">
+                <h2 class="dash-card-title">Gönderilenlerin okunma oranı</h2>
+            </div>
+            <div class="dash-card-body">
+                <div class="rate-ring" style="--p:@readRate"><span>%@readRate</span></div>
+                <div class="rate-caption">@sent.Count(x => x.IsRead) / @sent.Count mesaj alıcı tarafından okundu</div>
+
+                <h3 class="dash-card-title mb-3" style="font-size:14px">Kategoriler</h3>
+                @if (categories.Count == 0)
+                {
+                    <div class="dash-card-sub">Kategorili mesaj yok.</div>
+                }
+                else
+                {
+                    foreach (var c in categories)
+                    {
+                        <div class="hbar-row">
+                            <div class="hbar-meta">
+                                <span class="mail-label @LabelClass(c.Name)">@c.Name</span>
+                                <span>@c.Count</span>
+                            </div>
+                            <div class="hbar-track"><div class="hbar-fill" style="width:@(c.Count * 100 / maxCategory)%"></div></div>
+                        </div>
+                    }
+                }
+            </div>
+        </section>
+    </div>
+
+    <div class="dash-grid dash-main">
+
+        <!-- Okunmamış mesajlar -->
+        <section class="dash-card">
+            <div class="dash-card-head">
+                <h2 class="dash-card-title">Okunmamış mesajlar</h2>
+                <a class="dash-link" asp-controller="Message" asp-action="Inbox">Gelen kutusu <i class="bi bi-arrow-right"></i></a>
+            </div>
+            @if (latestUnread.Count == 0)
+            {
+                <div class="dash-empty"><i class="bi bi-check2-circle"></i>Tüm mesajları okudunuz.</div>
+            }
+            else
+            {
+                <ul class="dash-list">
+                    @foreach (var mail in latestUnread)
+                    {
+                        var name = PersonName(mail.SenderEmail);
+                        <li>
+                            <a class="dash-list-item" asp-controller="Message" asp-action="MessageDetail" asp-route-id="@mail.MessageId">
+                                <span class="mail-avatar @AvatarClass(mail.SenderEmail)">@Initials(name)</span>
+                                <span class="dash-list-main">
+                                    <span class="dash-list-title d-block">@name · @(string.IsNullOrWhiteSpace(mail.Subject) ? "(Konu yok)" : mail.Subject)</span>
+                                    <span class="dash-list-text d-block">@Preview(mail.MessageDetail)</span>
+                                </span>
+                                <span class="dash-list-side">@FormatDate(mail.SendDate)</span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <!-- En çok yazışılanlar -->
+        <section class="dash-card">
+            <div class="dash-card-head">
+                <h2 class="dash-card-title">En çok yazıştıklarınız</h2>
+            </div>
+            @if (contacts.Count == 0)
+            {
+                <div class="dash-empty"><i class="bi bi-people"></i>Henüz yazışma yok.</div>
+            }
+            else
+            {
+                <ul class="dash-list">
+                    @foreach (var c in contacts)
+                    {
+                        var name = PersonName(c.Email);
+                        <li class="dash-list-item">
+                            <span class="mail-avatar @AvatarClass(c.Email)">@Initials(name)</span>
+                            <span class="dash-list-main">
+                                <span class="dash-list-title d-block">@name</span>
+                                <span class="dash-list-text d-block">@c.Email</span>
+                            </span>
+                            <span class="dash-list-side">@c.Count mesaj</span>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    </div>
+
+</main>

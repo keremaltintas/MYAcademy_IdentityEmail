@@ -1,32 +1,697 @@
 ﻿@model UserRegisterViewModel
-
 @{
     Layout = null;
+    ViewData["Title"] = "Kayıt ol";
+
+    var success = TempData["Success"] as string;
+    var error = TempData["Error"] as string;
 }
 
-<link href="~/lib/bootstrap/dist/css/bootstrap.min.css" rel="stylesheet" />
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>@ViewData["Title"] — Mailio</title>
 
-<div class="container">
-    <br /><br />
-    <form method="post">
-        <label>Adınız</label>
-        <input type="text" asp-for="Name" class="form-control" />
-        <br />
-        <label>Soyadınız</label>
-        <input type="text" asp-for="Surname" class="form-control" />
-        <br />
-        <label>Kullanıcı Adınız</label>
-        <input type="text" asp-for="Username" class="form-control" />
-        <br />
-        <label>Email Adresiniz</label>
-        <input type="text" asp-for="Email" class="form-control" />
-        <br />
-        <label>Şifreniz</label>
-        <input type="text" asp-for="Password" class="form-control" />
-        <br />
-        <label>Şifre Tekrar</label>
-        <input type="text" asp-for="ConfirmPassword" class="form-control" />
-        <br />
-        <<button class="btn btn-info">Kullanıcıyı Oluştur</button>
-    </form>
-</div>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+
+    <style>
+        /* Ana layout'taki tema değişkenleri (aynı değerler) */
+        :root {
+            --app-bg: #F6F4EF;
+            --surface: #FFFFFF;
+            --surface-soft: #FBFAF7;
+            --sidebar-bg: #EFEBE3;
+            --border: #E3DED3;
+            --border-soft: #EEEAE2;
+            --text: #2A2925;
+            --text-2: #4F4C45;
+            --text-muted: #8A857B;
+            --sage: #9DBBA4;
+            --sage-strong: #4D7A5B;
+            --sage-hover: #436C50;
+            --sage-soft: #E1ECE3;
+            --sage-tint: #F1F6F2;
+            --peach: #F0C9AE;
+            --peach-strong: #B2643A;
+            --peach-soft: #FBEADF;
+            --label-important-bg: #F5DCD6;
+            --label-important-text: #9E4638;
+            --radius: 8px;
+            --radius-sm: 6px;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+            font-size: 14px;
+            color: var(--text);
+            background: var(--app-bg);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        a {
+            color: inherit;
+            text-decoration: none;
+        }
+
+        .auth {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            min-height: 100vh;
+        }
+
+        /* =================== Sol: marka paneli =================== */
+        .auth-aside {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 36px 48px;
+            background: var(--sidebar-bg);
+            border-right: 1px solid var(--border);
+            overflow: hidden;
+        }
+
+            .auth-aside::after {
+                content: "";
+                position: absolute;
+                right: -120px;
+                bottom: -120px;
+                width: 360px;
+                height: 360px;
+                border-radius: 50%;
+                background: radial-gradient(circle, var(--sage-soft) 0%, transparent 70%);
+                pointer-events: none;
+            }
+
+        .auth-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .auth-brand-mark {
+            display: grid;
+            place-items: center;
+            width: 34px;
+            height: 34px;
+            border-radius: var(--radius);
+            background: var(--sage-strong);
+            color: #fff;
+            font-size: 16px;
+        }
+
+        .auth-brand-name {
+            font-size: 17px;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            line-height: 1.1;
+        }
+
+        .auth-brand-tagline {
+            display: block;
+            font-size: 11px;
+            font-weight: 500;
+            color: var(--text-muted);
+        }
+
+        .auth-hero {
+            position: relative;
+            z-index: 1;
+            max-width: 420px;
+        }
+
+            .auth-hero h2 {
+                margin: 0 0 12px;
+                font-size: 28px;
+                font-weight: 700;
+                letter-spacing: -0.03em;
+                line-height: 1.25;
+            }
+
+            .auth-hero p {
+                margin: 0 0 26px;
+                color: var(--text-2);
+                line-height: 1.6;
+            }
+
+        .auth-features {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: grid;
+            gap: 12px;
+        }
+
+            .auth-features li {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                color: var(--text-2);
+                font-weight: 500;
+            }
+
+            .auth-features i {
+                display: grid;
+                place-items: center;
+                width: 32px;
+                height: 32px;
+                border-radius: var(--radius-sm);
+                background: rgba(255, 255, 255, .7);
+                color: var(--sage-strong);
+                font-size: 15px;
+                flex-shrink: 0;
+            }
+
+        .auth-aside-foot {
+            position: relative;
+            z-index: 1;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        /* =================== Sağ: form =================== */
+        .auth-main {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px 24px;
+        }
+
+        .auth-card {
+            width: 100%;
+            max-width: 400px;
+        }
+
+        .auth-mobile-brand {
+            display: none;
+            margin-bottom: 28px;
+        }
+
+        .auth-title {
+            margin: 0 0 6px;
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+
+        .auth-subtitle {
+            margin: 0 0 26px;
+            color: var(--text-muted);
+        }
+
+        .auth-field {
+            margin-bottom: 16px;
+        }
+
+            .auth-field label {
+                display: block;
+                margin-bottom: 6px;
+                font-size: 13px;
+                font-weight: 500;
+                color: var(--text-2);
+            }
+
+        .auth-input {
+            position: relative;
+        }
+
+            .auth-input > i {
+                position: absolute;
+                left: 12px;
+                top: 50%;
+                transform: translateY(-50%);
+                color: var(--text-muted);
+                font-size: 15px;
+                pointer-events: none;
+            }
+
+            .auth-input .form-control {
+                height: 42px;
+                padding-left: 38px;
+                border-color: var(--border);
+                border-radius: var(--radius-sm);
+                background: var(--surface);
+                color: var(--text);
+                font-size: 14px;
+            }
+
+                .auth-input .form-control::placeholder {
+                    color: var(--text-muted);
+                }
+
+                .auth-input .form-control:focus {
+                    border-color: var(--sage);
+                    box-shadow: 0 0 0 3px rgba(77, 122, 91, .15);
+                }
+
+                .auth-input .form-control.input-validation-error {
+                    border-color: #D9A89C;
+                }
+
+            .auth-input .has-toggle {
+                padding-right: 42px;
+            }
+
+        .pw-toggle {
+            position: absolute;
+            right: 4px;
+            top: 50%;
+            transform: translateY(-50%);
+            display: grid;
+            place-items: center;
+            width: 34px;
+            height: 34px;
+            padding: 0;
+            border: 0;
+            border-radius: var(--radius-sm);
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 15px;
+            cursor: pointer;
+        }
+
+            .pw-toggle:hover {
+                background: var(--border-soft);
+                color: var(--text);
+            }
+
+            .pw-toggle:focus-visible {
+                outline: 2px solid var(--sage);
+                outline-offset: 1px;
+            }
+
+        .field-error {
+            display: block;
+            margin-top: 5px;
+            font-size: 12px;
+            color: var(--label-important-text);
+        }
+
+        .auth-link {
+            color: var(--sage-strong);
+            font-weight: 500;
+        }
+
+            .auth-link:hover {
+                color: var(--sage-hover);
+                text-decoration: underline;
+            }
+
+        .btn-auth {
+            margin-top: 22px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            height: 42px;
+            border: 0;
+            border-radius: var(--radius);
+            background: var(--sage-strong);
+            color: #fff;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color .15s;
+        }
+
+            .btn-auth:hover {
+                background: var(--sage-hover);
+            }
+
+            .btn-auth:focus-visible {
+                outline: 2px solid var(--sage);
+                outline-offset: 2px;
+            }
+
+            .btn-auth:disabled {
+                opacity: .7;
+                cursor: default;
+            }
+
+        .auth-alert {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            margin-bottom: 18px;
+            padding: 11px 14px;
+            border-radius: var(--radius);
+            font-size: 13px;
+            font-weight: 500;
+            background: var(--sage-soft);
+            color: var(--sage-strong);
+        }
+
+            .auth-alert.is-error {
+                background: var(--label-important-bg);
+                color: var(--label-important-text);
+            }
+
+            .auth-alert ul {
+                margin: 0;
+                padding-left: 0;
+                list-style: none;
+            }
+
+        .validation-summary-valid {
+            display: none;
+        }
+
+        .auth-foot {
+            margin-top: 24px;
+            padding-top: 20px;
+            border-top: 1px solid var(--border-soft);
+            text-align: center;
+            color: var(--text-muted);
+        }
+
+        /* =================== Responsive =================== */
+        @@media (max-width: 991.98px) {
+            .auth {
+                grid-template-columns: 1fr;
+            }
+
+            .auth-aside {
+                display: none;
+            }
+
+            .auth-mobile-brand {
+                display: flex;
+            }
+        }
+
+        @@media (max-width: 575.98px) {
+            .auth-main {
+                align-items: flex-start;
+                padding: 32px 18px;
+            }
+
+            .auth-title {
+                font-size: 22px;
+            }
+        }
+
+        /* =================== Kayıt sayfasına özel =================== */
+        .auth-card.is-wide {
+            max-width: 460px;
+        }
+
+        .auth-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0 14px;
+        }
+
+        .pw-meter {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 4px;
+            margin-top: 8px;
+        }
+
+            .pw-meter span {
+                height: 4px;
+                border-radius: 2px;
+                background: var(--border-soft);
+                transition: background-color .2s;
+            }
+
+            .pw-meter[data-level="1"] span:nth-child(-n+1) {
+                background: var(--label-important-text);
+            }
+
+            .pw-meter[data-level="2"] span:nth-child(-n+2) {
+                background: var(--peach-strong);
+            }
+
+            .pw-meter[data-level="3"] span:nth-child(-n+3) {
+                background: var(--sage);
+            }
+
+            .pw-meter[data-level="4"] span {
+                background: var(--sage-strong);
+            }
+
+        .pw-hint {
+            display: block;
+            margin-top: 5px;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .field-ok {
+            display: block;
+            margin-top: 5px;
+            font-size: 12px;
+            color: var(--sage-strong);
+        }
+
+        @@media (max-width: 575.98px) {
+            .auth-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="auth">
+
+        <!-- Sol: marka paneli -->
+        <aside class="auth-aside">
+            <a class="auth-brand" href="/">
+                <span class="auth-brand-mark"><i class="bi bi-envelope-paper"></i></span>
+                <span class="auth-brand-name">
+                    Postane
+                    <span class="auth-brand-tagline">E-posta yönetimi</span>
+                </span>
+            </a>
+
+            <div class="auth-hero">
+                <h2>Birkaç adımda hesabınızı oluşturun.</h2>
+                <p>Kayıt olduktan sonra mesaj gönderip alabilir, yazışmalarınızı klasörlere ve kategorilere ayırabilirsiniz.</p>
+                <ul class="auth-features">
+                    <li><i class="bi bi-send"></i>Hızlıca mesaj gönderin ve yanıtlayın</li>
+                    <li><i class="bi bi-file-earmark-text"></i>Yarım kalan mesajları taslak olarak saklayın</li>
+                    <li><i class="bi bi-shield-check"></i>Hesabınız şifreyle korunur</li>
+                </ul>
+            </div>
+
+            <div class="auth-aside-foot">© @DateTime.Now.Year Postane</div>
+        </aside>
+
+        <!-- Sağ: kayıt formu -->
+        <main class="auth-main">
+            <div class="auth-card is-wide">
+
+                <a class="auth-brand auth-mobile-brand" href="/">
+                    <span class="auth-brand-mark"><i class="bi bi-envelope-paper"></i></span>
+                    <span class="auth-brand-name">
+                        Postane
+                        <span class="auth-brand-tagline">E-posta yönetimi</span>
+                    </span>
+                </a>
+
+                <h1 class="auth-title">Hesap oluşturun</h1>
+                <p class="auth-subtitle">Bilgilerinizi girin, hesabınız hemen hazır olsun.</p>
+
+                @if (!string.IsNullOrEmpty(success))
+                {
+                    <div class="auth-alert" role="status"><i class="bi bi-check-circle"></i><span>@success</span></div>
+                }
+
+                @if (!string.IsNullOrEmpty(error))
+                {
+                    <div class="auth-alert is-error" role="alert"><i class="bi bi-exclamation-circle"></i><span>@error</span></div>
+                }
+
+                @* Form, sayfayı açan aksiyona post eder; form tag helper anti-forgery token'ı kendisi ekler *@
+                <form method="post" id="registerForm" novalidate>
+
+                    @if (!ViewData.ModelState.IsValid && ViewData.ModelState[string.Empty]?.Errors.Count > 0)
+                    {
+                        <div class="auth-alert is-error" role="alert">
+                            <i class="bi bi-exclamation-circle"></i>
+                            <div asp-validation-summary="ModelOnly"></div>
+                        </div>
+                    }
+
+                    <div class="auth-grid">
+                        <div class="auth-field">
+                            <label asp-for="Name">Adınız</label>
+                            <div class="auth-input">
+                                <i class="bi bi-person"></i>
+                                <input asp-for="Name" type="text" class="form-control" placeholder="Adınız"
+                                       autocomplete="given-name" autofocus required />
+                            </div>
+                            <span asp-validation-for="Name" class="field-error"></span>
+                        </div>
+
+                        <div class="auth-field">
+                            <label asp-for="Surname">Soyadınız</label>
+                            <div class="auth-input">
+                                <i class="bi bi-person"></i>
+                                <input asp-for="Surname" type="text" class="form-control" placeholder="Soyadınız"
+                                       autocomplete="family-name" required />
+                            </div>
+                            <span asp-validation-for="Surname" class="field-error"></span>
+                        </div>
+                    </div>
+
+                    <div class="auth-field">
+                        <label asp-for="Username">Kullanıcı adınız</label>
+                        <div class="auth-input">
+                            <i class="bi bi-at"></i>
+                            <input asp-for="Username" type="text" class="form-control" placeholder="ornek.kullanici"
+                                   autocomplete="username" required />
+                        </div>
+                        <span asp-validation-for="Username" class="field-error"></span>
+                    </div>
+
+                    <div class="auth-field">
+                        <label asp-for="Email">E-posta adresiniz</label>
+                        <div class="auth-input">
+                            <i class="bi bi-envelope"></i>
+                            <input asp-for="Email" type="email" class="form-control" placeholder="ornek@postane.com"
+                                   autocomplete="email" required />
+                        </div>
+                        <span asp-validation-for="Email" class="field-error"></span>
+                    </div>
+
+                    <div class="auth-field">
+                        <label asp-for="Password">Şifreniz</label>
+                        <div class="auth-input">
+                            <i class="bi bi-lock"></i>
+                            <input asp-for="Password" type="password" class="form-control has-toggle" placeholder="Şifreniz"
+                                   autocomplete="new-password" required />
+                            <button type="button" class="pw-toggle" data-target="Password" aria-label="Şifreyi göster" aria-pressed="false">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                        </div>
+                        <div class="pw-meter" id="pwMeter" data-level="0" aria-hidden="true">
+                            <span></span><span></span><span></span><span></span>
+                        </div>
+                        <span class="pw-hint" id="pwHint">En az 6 karakter; büyük harf, küçük harf ve rakam kullanın.</span>
+                        <span asp-validation-for="Password" class="field-error"></span>
+                    </div>
+
+                    <div class="auth-field">
+                        <label asp-for="ConfirmPassword">Şifre tekrar</label>
+                        <div class="auth-input">
+                            <i class="bi bi-lock"></i>
+                            <input asp-for="ConfirmPassword" type="password" class="form-control has-toggle" placeholder="Şifrenizi tekrar girin"
+                                   autocomplete="new-password" required />
+                            <button type="button" class="pw-toggle" data-target="ConfirmPassword" aria-label="Şifreyi göster" aria-pressed="false">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                        </div>
+                        <span class="field-ok" id="pwMatch" hidden><i class="bi bi-check2 me-1"></i>Şifreler eşleşiyor</span>
+                        <span asp-validation-for="ConfirmPassword" class="field-error"></span>
+                    </div>
+
+                    <button type="submit" class="btn-auth" id="registerBtn">
+                        <i class="bi bi-person-plus"></i> <span>Kullanıcıyı oluştur</span>
+                    </button>
+                </form>
+
+                <div class="auth-foot">
+                    Zaten hesabınız var mı?
+                    <a class="auth-link" asp-controller="Login" asp-action="SignIn">Giriş yapın</a>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const form = document.getElementById('registerForm');
+        const btn = document.getElementById('registerBtn');
+        const pw = document.getElementById('Password');
+        const pw2 = document.getElementById('ConfirmPassword');
+        const meter = document.getElementById('pwMeter');
+        const hint = document.getElementById('pwHint');
+        const match = document.getElementById('pwMatch');
+
+        // Şifreyi göster / gizle (iki alan için)
+        document.querySelectorAll('.pw-toggle').forEach(toggle => {
+            toggle.addEventListener('click', function () {
+                const input = document.getElementById(this.dataset.target);
+                const show = input.type === 'password';
+                input.type = show ? 'text' : 'password';
+                this.setAttribute('aria-pressed', show);
+                this.setAttribute('aria-label', show ? 'Şifreyi gizle' : 'Şifreyi göster');
+                this.querySelector('i').className = show ? 'bi bi-eye-slash' : 'bi bi-eye';
+                input.focus();
+            });
+        });
+
+        // Şifre gücü göstergesi
+        const levels = ['', 'Zayıf şifre', 'Orta şifre', 'İyi şifre', 'Güçlü şifre'];
+        function updateStrength() {
+            const v = pw.value;
+            let score = 0;
+            if (v.length >= 6) score++;
+            if (/[a-zçğıöşü]/.test(v) && /[A-ZÇĞİÖŞÜ]/.test(v)) score++;
+            if (/\d/.test(v)) score++;
+            if (/[^A-Za-z0-9çğıöşüÇĞİÖŞÜ]/.test(v) || v.length >= 10) score++;
+            const level = v ? Math.max(1, score) : 0;
+            meter.dataset.level = level;
+            hint.textContent = level ? levels[level] : 'En az 6 karakter; büyük harf, küçük harf ve rakam kullanın.';
+        }
+
+        // Şifreler eşleşiyor mu?
+        function updateMatch() {
+            const ok = pw2.value && pw.value === pw2.value;
+            match.hidden = !ok;
+        }
+
+        pw?.addEventListener('input', () => { updateStrength(); updateMatch(); });
+        pw2?.addEventListener('input', updateMatch);
+
+        // Gönderim öncesi kontrol ve çift tıklamayı önleme
+        function setError(input, text) {
+            const error = input.closest('.auth-field')?.querySelector('.field-error');
+            input.classList.toggle('input-validation-error', !!text);
+            if (error && (text || error.dataset.client)) {
+                error.textContent = text;
+                error.dataset.client = text ? '1' : '';
+            }
+        }
+
+        form?.addEventListener('submit', function (e) {
+            let firstInvalid = null;
+
+            form.querySelectorAll('input[required]').forEach(input => {
+                let text = '';
+                if (!input.value.trim()) text = 'Bu alan zorunludur.';
+                else if (input.type === 'email' && !/^[^\s@@]+@@[^\s@@]+\.[^\s@@]+$/.test(input.value.trim())) text = 'Geçerli bir e-posta adresi girin.';
+                else if (input === pw && input.value.length < 6) text = 'Şifre en az 6 karakter olmalıdır.';
+                else if (input === pw2 && input.value !== pw.value) text = 'Şifreler eşleşmiyor.';
+                setError(input, text);
+                if (text && !firstInvalid) firstInvalid = input;
+            });
+
+            if (firstInvalid) {
+                e.preventDefault();
+                firstInvalid.focus();
+                return;
+            }
+
+            btn.disabled = true;
+            btn.querySelector('span').textContent = 'Hesap oluşturuluyor…';
+        });
+    </script>
+
+</body>
+</html>
