@@ -10,6 +10,7 @@
     ViewData["Title"] = "Genel Bakış";
     Layout = "~/Views/MessageLayout/Index.cshtml";
 
+    var user = await _userManager.GetUserAsync(User);
     var tr = new CultureInfo("tr-TR");
     var currentEmail = User.FindFirstValue(ClaimTypes.Email);
     var messages = Model ?? new List<Message>();
