@@ -111,6 +111,7 @@ namespace MYAcademy_IdentityEmail.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> CreateMessage(Message message)
         {
             var user = await _userManager.GetUserAsync(User);
@@ -143,7 +144,7 @@ namespace MYAcademy_IdentityEmail.Controllers
             {
                 SenderEmail = user.Email,
                 ReceiverEmail = receiver.Email,
-                Subject = message.Subject,
+                Subject = message.Subject.Trim(),
                 MessageDetail = message.MessageDetail,
                 SendDate = DateTime.Now,
                 CreatedDate = DateTime.Now,
@@ -478,6 +479,34 @@ namespace MYAcademy_IdentityEmail.Controllers
             TempData["Success"] = "Mesaj kalıcı olarak silindi.";
 
             return RedirectToAction("Trash");
+        }
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> MarkAsUnread(int id)
+        {
+            var user = await _userManager.GetUserAsync(User);
+
+            if (user == null || string.IsNullOrEmpty(user.Email))
+                return Challenge();
+
+            var message = await _context.Messages
+                .FirstOrDefaultAsync(x =>
+                    x.MessageId == id &&
+                    x.ReceiverEmail == user.Email &&
+                    !x.IsDraft &&
+                    !x.IsDeletedByReceiver &&
+                    !x.IsPermanentlyDeletedByReceiver);
+
+            if (message == null)
+                return NotFound();
+
+            message.IsRead = false;
+
+            await _context.SaveChangesAsync();
+
+            TempData["Success"] = "Mesaj okunmadı olarak işaretlendi.";
+
+            return RedirectToAction("Inbox");
         }
     }
 }

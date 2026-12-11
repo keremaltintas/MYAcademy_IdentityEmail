@@ -6,10 +6,29 @@
 
 @{
     var user = await _userManager.GetUserAsync(User);
+
+    int inboxCount = 0;
+    int sendboxCount = 0;
     int starredCount = 0;
+    int draftCount = 0;
 
     if (user != null && !string.IsNullOrEmpty(user.Email))
     {
+        // Gelen kutusu
+        inboxCount = await _context.Messages.CountAsync(x =>
+            x.ReceiverEmail == user.Email &&
+            !x.IsDraft &&
+            !x.IsDeletedByReceiver &&
+            !x.IsPermanentlyDeletedByReceiver);
+
+        // Giden kutusu
+        sendboxCount = await _context.Messages.CountAsync(x =>
+            x.SenderEmail == user.Email &&
+            !x.IsDraft &&
+            !x.IsDeletedBySender &&
+            !x.IsPermanentlyDeletedBySender);
+
+        // Yıldızlı mesajlar
         starredCount = await _context.Messages.CountAsync(x =>
             !x.IsDraft &&
             (
@@ -23,12 +42,8 @@
                  !x.IsDeletedBySender &&
                  !x.IsPermanentlyDeletedBySender)
             ));
-    }
 
-    int draftCount = 0;
-
-    if (user != null && !string.IsNullOrEmpty(user.Email))
-    {
+        // Taslaklar
         draftCount = await _context.Messages.CountAsync(x =>
             x.SenderEmail == user.Email &&
             x.IsDraft &&
@@ -70,10 +85,12 @@
             <li>
                 <a href="/Message/Inbox" class="sidebar-link active">
                     <i class="bi bi-inbox"></i>Gelen Kutusu
-                    <span class="sidebar-count" id="sidebarUnreadCount">4</span>
+                    <span class="sidebar-count" id="sidebarUnreadCount">@inboxCount</span>
                 </a>
             </li>
-            <li><a href="/Message/SendBox" class="sidebar-link"><i class="bi bi-send"></i>Gönderilenler</a></li>
+            <li><a href="/Message/SendBox" class="sidebar-link"><i class="bi bi-send"></i>Gönderilenler
+                <span class="sidebar-count" id="sidebarSendboxCount">@sendboxCount</span>
+            </a></li>
             <li>
                 <a href="/Message/Drafts" class="sidebar-link">
                     <i class="bi bi-file-earmark-text"></i>Taslaklar

@@ -1,6 +1,9 @@
 ﻿@using System.Globalization
 @using System.Security.Claims
 @using MYAcademy_IdentityEmail.Entities
+@using Microsoft.AspNetCore.Identity
+@inject UserManager<AppUser> _userManager
+
 @model List<Message>
 
 @{
@@ -488,7 +491,10 @@
 
     <div class="inbox-header">
         <div>
-            <h1 class="inbox-title">@greeting, @PersonName(currentEmail)</h1>
+            <h1 class="inbox-title">
+                @greeting, @user?.Name
+            </h1>
+
             <p class="inbox-subtitle">
                 @(unread.Count > 0
                                 ? $"Okunmayı bekleyen {unread.Count} mesajınız var."

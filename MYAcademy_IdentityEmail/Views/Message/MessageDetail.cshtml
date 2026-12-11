@@ -199,13 +199,47 @@
 
                 <span class="toolbar-divider"></span>
 
-                <form asp-controller="Message" asp-action="DeleteMessage" asp-route-id="@Model.MessageId" method="post" class="d-inline"
+                <form asp-controller="Message"
+                      asp-action="MoveToTrash"
+                      asp-route-id="@Model.MessageId"
+                      method="post"
+                      class="d-inline"
                       onsubmit="return confirm('Bu mesajı silmek istediğinize emin misiniz?');">
+
                     @Html.AntiForgeryToken()
-                    <button type="submit" class="icon-btn" data-bs-toggle="tooltip" data-bs-title="Sil" aria-label="Sil">
+
+                    <button type="submit"
+                            class="icon-btn"
+                            data-bs-toggle="tooltip"
+                            data-bs-title="Sil"
+                            aria-label="Sil">
+
                         <i class="bi bi-trash3"></i>
+
                     </button>
                 </form>
+
+                @if (ViewBag.CanMarkAsUnread == true)
+                {
+                    <form asp-controller="Message"
+                          asp-action="MarkAsUnread"
+                          asp-route-id="@Model.MessageId"
+                          method="post"
+                          class="d-inline">
+
+                        @Html.AntiForgeryToken()
+
+                        <button type="submit"
+                                class="icon-btn"
+                                data-bs-toggle="tooltip"
+                                data-bs-title="Okunmadı olarak işaretle"
+                                aria-label="Okunmadı olarak işaretle">
+
+                            <i class="bi bi-envelope"></i>
+
+                        </button>
+                    </form>
+                }
 
                 <button type="button" class="icon-btn" onclick="window.print()" data-bs-toggle="tooltip" data-bs-title="Yazdır" aria-label="Yazdır">
                     <i class="bi bi-printer"></i>
@@ -255,12 +289,28 @@
 
             <!-- Yanıtla / ilet -->
             <div class="detail-actions">
-                <a asp-controller="Message" asp-action="CreateMessage" asp-route-to="@Model.SenderEmail" asp-route-subject="@("Ynt: " + Model.Subject)" class="btn btn-outline-secondary">
-                    <i class="bi bi-reply me-1"></i>Yanıtla
-                </a>
-                <a asp-controller="Message" asp-action="CreateMessage" asp-route-subject="@("İlt: " + Model.Subject)" class="btn btn-outline-secondary">
+
+                @if (ViewBag.CanMarkAsUnread == true)
+                {
+                    <a asp-controller="Message"
+                       asp-action="CreateMessage"
+                       asp-route-id="@Model.MessageId"
+                       asp-route-mode="reply"
+                       class="btn btn-outline-secondary">
+
+                        <i class="bi bi-reply me-1"></i>Yanıtla
+                    </a>
+                }
+
+                <a asp-controller="Message"
+                   asp-action="CreateMessage"
+                   asp-route-id="@Model.MessageId"
+                   asp-route-mode="forward"
+                   class="btn btn-outline-secondary">
+
                     <i class="bi bi-forward me-1"></i>İlet
                 </a>
+
             </div>
         </section>
     }

@@ -9,7 +9,7 @@
     var tr = new CultureInfo("tr-TR");
     var totalCount = Model?.Count ?? 0;
     var unreadCount = Model?.Count(x => !x.IsRead) ?? 0;
-    var starredCount = Model?.Count(x => x.IsStarred) ?? 0;
+    var starredCount = Model?.Count(x => x.IsStarredByReceiver) ?? 0;
 }
 
 @functions {
@@ -168,16 +168,33 @@
                     var name = SenderName(mail.SenderEmail);
                     var categoryName = mail.Category?.CategoryName;
 
-                    <li class="mail-item" data-id="@mail.MessageId" data-read="@(mail.IsRead ? "true" : "false")" data-starred="@(mail.IsStarred ? "true" : "false")">
+                    <li class="mail-item"
+                        data-id="@mail.MessageId"
+                        data-read="@(mail.IsRead ? "true" : "false")"
+                        data-starred="@(mail.IsStarredByReceiver ? "true" : "false")"
+                        data-url="@Url.Action("MessageDetail", "Message", new { id = mail.MessageId })">
                         <label class="mail-select"><input class="form-check-input mail-check" type="checkbox" value="@mail.MessageId" aria-label="Mesajı seç"></label>
 
                         @* Yıldız: layout'taki .mail-star stili; data-starred="true" iken altın sarısı *@
-                        <form asp-controller="Message" asp-action="ToggleStar" asp-route-id="@mail.MessageId" method="post" class="star-form">
-                            <input type="hidden" name="from" value="Inbox" />
-                            <button type="submit" class="mail-star"
-                                    data-bs-toggle="tooltip" data-bs-title="@(mail.IsStarred ? "Yıldızdan çıkar" : "Yıldızla")"
-                                    aria-label="@(mail.IsStarred ? "Yıldızdan çıkar" : "Yıldızla")" aria-pressed="@(mail.IsStarred ? "true" : "false")">
-                                <i class="bi @(mail.IsStarred ? "bi-star-fill" : "bi-star")"></i>
+                        <form asp-controller="Message"
+                              asp-action="ToggleStar"
+                              asp-route-id="@mail.MessageId"
+                              method="post"
+                              class="star-form">
+
+                            @Html.AntiForgeryToken()
+
+                            <input type="hidden" name="source" value="Inbox" />
+
+                            <button type="submit"
+                                    class="mail-star"
+                                    data-bs-toggle="tooltip"
+                                    data-bs-title="@(mail.IsStarredByReceiver ? "Yıldızdan çıkar" : "Yıldızla")"
+                                    aria-label="@(mail.IsStarredByReceiver ? "Yıldızdan çıkar" : "Yıldızla")"
+                                    aria-pressed="@(mail.IsStarredByReceiver ? "true" : "false")">
+
+                                <i class="bi @(mail.IsStarredByReceiver ? "bi-star-fill" : "bi-star")"></i>
+
                             </button>
                         </form>
                         <span class="mail-avatar @AvatarClass(mail.SenderEmail)">@Initials(name)</span>
@@ -216,3 +233,25 @@
         </div>
     </section>
 </main>
+
+<script>
+    document.querySelectorAll('.mail-item').forEach(item => {
+
+        item.addEventListener('click', function (e) {
+
+            // Checkbox, yıldız ve diğer butonlara tıklanırsa
+            // detay ekranına yönlendirme yapma
+            if (e.target.closest('form, button, input, label')) {
+                return;
+            }
+
+            e.preventDefault();
+
+            const url = this.dataset.url;
+
+            if (url) {
+                window.location.href = url;
+            }
+        });
+    });
+</script>

@@ -13,7 +13,7 @@ namespace MYAcademy_IdentityEmail.Entities
 
         // Okunma durumu
         public bool IsRead { get; set; } = false;
-
+        
         //Yıldız durumu
         public bool IsStarred { get; set; }
 
@@ -33,7 +33,7 @@ namespace MYAcademy_IdentityEmail.Entities
         public bool IsPermanentlyDeletedByReceiver { get; set; } = false;
 
         // Oluşturulma tarihi
-        public DateTime CreatedDate { get; set; } = DateTime.Now;
+        public DateTime CreatedDate { get; set; } = DateTime.Now; 
 
         // Kategori
         public int CategoryId { get; set; }
